@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aquatlantis Luminus Controller</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --subcard: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; align-items: flex-start; min-height: 100vh;
+    }
+    .container { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px 0; }
+    h2 { font-size: 1rem; margin: 0 0 12px 0; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); margin: 0 0 14px 0; }
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--subcard); padding: 10px 14px; border-radius: 10px; font-size: 0.85rem;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; margin-right: 8px; }
+    .dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    button {
+      border: none; border-radius: 10px; padding: 10px 14px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; transition: filter 0.15s ease; color: var(--text); background: #334155;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.15); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-save { background: var(--green); color: #052e16; flex: 1; padding: 12px; font-size: 0.92rem; }
+    .btn-on { background: var(--green); color: #052e16; }
+    .btn-man { background: var(--amber); color: #0f172a; }
+    .btn-storm { background: var(--purple); color: #ffffff; }
+    .btn-stop { background: var(--red); color: #ffffff; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { flex: 1; background: var(--subcard); border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .interval-row {
+      background: var(--subcard); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .interval-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-weight: 600; font-size: 0.9rem;
+    }
+    .fields-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .preview-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+    @media (max-width: 600px) {
+      .fields-grid { grid-template-columns: repeat(2, 1fr); }
+      .preview-grid { grid-template-columns: 1fr; }
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); }
+    input[type="time"], input[type="number"] {
+      background: #1e293b; border: 1px solid var(--border); color: var(--text);
+      padding: 6px 8px; border-radius: 8px; font-size: 0.85rem; width: 100%;
+    }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    .preview-clock {
+      background: var(--subcard); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.05rem; font-weight: 700; color: var(--accent); min-width: 96px; text-align: center;
+    }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem;
+      color: var(--muted); background: var(--subcard); padding: 10px; border-radius: 8px;
+      max-height: 180px; overflow-y: auto; line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Aquatlantis Luminus Controller</h1>
+      <p class="subtitle">24-uurs lichtschema, moduswissel, onweer & versnelde testrun via Bluetooth</p>
+      <div class="status-bar">
+        <div><span id="statusDot" class="dot"></span><span id="statusText">Niet verbonden</span></div>
+        <button id="connectBtn" class="btn-primary">Verbinden</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. 24-uurs Dagschema</h2>
+      <div class="tabs">
+        <button class="tab active" id="tabCh0">Kanaal 1</button>
+        <button class="tab" id="tabCh1">Kanaal 2</button>
+      </div>
+      <div id="intervalsContainer"></div>
+      <div class="actions">
+        <button class="btn-save" id="saveCurrentChBtn" disabled>Alleen actief kanaal opslaan</button>
+        <button class="btn-save" id="saveAllBtn" disabled>Beide kanalen opslaan</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--muted);margin-top:10px;">
+        <input type="checkbox" id="autoDisconnectChk" checked> Na opslaan verbinding verbreken (zodat display op kastje uitgaat)
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>2. Modus, Kanalen & Onweer</h2>
+      <div class="actions" style="margin-top:0;">
+        <button id="toggleModeBtn" disabled>Modus: AUTO</button>
+        <button id="toggleCh0Btn" disabled>Kanaal 1: UIT</button>
+        <button id="toggleCh1Btn" disabled>Kanaal 2: UIT</button>
+        <button id="startStormBtn" class="btn-storm" disabled>Onweer AAN</button>
+        <button id="stopStormBtn" disabled>Onweer UIT</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Versnelde Testrun (Dagschema live bekijken)</h2>
+      <p class="subtitle">Spoelt de klok van de Luminus versneld vooruit en zet daarna automatisch de echte tijd terug</p>
+      <div class="preview-grid">
+        <div class="field"><span>Starttijd test</span><input type="time" id="previewStart" value="14:55"></div>
+        <div class="field"><span>Eindtijd test</span><input type="time" id="previewEnd" value="22:35"></div>
+        <div class="field"><span>Stap per 0,3s (min)</span><input type="number" id="previewStep" min="1" max="30" value="5"></div>
+      </div>
+      <div class="actions" style="margin-top:0;">
+        <button id="startPreviewBtn" class="btn-primary" disabled>▶ Start Testrun</button>
+        <button id="stopPreviewBtn" class="btn-stop" disabled>■ Stop</button>
+        <div class="preview-clock" id="previewClock">--:--</div>
+      </div>
+    </div>
+
+    <div class="log" id="logBox">Klaar om te verbinden met Luminus...</div>
+  </div>
+
+  <script>
+    const BLE_SERVICE_UUID = 'abd7a460-e4f2-4f3e-b511-50744969ed78';
+    const BLE_CHAR_UUID = '7a990049-cdbb-48ef-bd0b-a32b8cdfd8ca';
+    const STORAGE_KEY = 'luminus_pklg_v3';
+
+    const DEFAULT_SCHEDULES = {
+      0: [
+        { active: true,  on: '15:00', off: '21:45', rampOn: 30, rampOff: 45, intensity: 70 },
+        { active: true,  on: '21:30', off: '22:30', rampOn: 10, rampOff: 15, intensity: 8 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 }
+      ],
+      1: [
+        { active: true,  on: '15:15', off: '21:30', rampOn: 45, rampOff: 30, intensity: 75 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 }
+      ]
+    };
+
+    const CONTROL_IDS = [
+      'saveCurrentChBtn', 'saveAllBtn',
+      'toggleModeBtn', 'toggleCh0Btn', 'toggleCh1Btn',
+      'startStormBtn', 'stopStormBtn', 'startPreviewBtn'
+    ];
+
+    let bleDevice = null;
+    let bleChar = null;
+    let txQueue = Promise.resolve();
+    let rxBuffer = '';
+    let activeChannel = 0;
+    let previewRunning = false;
+
+    let hwState = { manual: 0, ch0: 0, ch1: 0 };
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const logBox = document.getElementById('logBox');
+    const previewClock = document.getElementById('previewClock');
+
+    function log(text) {
+      const ts = new Date().toLocaleTimeString('nl-NL');
+      logBox.innerHTML = `[${ts}] ${text}<br>` + logBox.innerHTML;
+    }
+
+    function setControlsEnabled(enabled) {
+      CONTROL_IDS.forEach(id => {
+        document.getElementById(id).disabled = !enabled;
+      });
+    }
+
+    function updateStatusButtons() {
+      const bm = document.getElementById('toggleModeBtn');
+      const b0 = document.getElementById('toggleCh0Btn');
+      const b1 = document.getElementById('toggleCh1Btn');
+
+      bm.textContent = `Modus: ${hwState.manual ? 'MANUEEL' : 'AUTO'}`;
+      bm.className = hwState.manual ? 'btn-man' : 'btn-primary';
+
+      b0.textContent = `Kanaal 1: ${hwState.ch0 ? 'AAN' : 'UIT'}`;
+      b0.className = hwState.ch0 ? 'btn-on' : '';
+
+      b1.textContent = `Kanaal 2: ${hwState.ch1 ? 'AAN' : 'UIT'}`;
+      b1.className = hwState.ch1 ? 'btn-on' : '';
+    }
+
+    function loadSchedules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data && Array.isArray(data[0]) && Array.isArray(data[1]) && data[0].length === 4 && data[1].length === 4) {
+            return data;
+          }
+        }
+      } catch (_) {}
+      return JSON.parse(JSON.stringify(DEFAULT_SCHEDULES));
+    }
+
+    let schedules = loadSchedules();
+
+    function persistSchedules() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(schedules));
+      } catch (_) {}
+    }
+
+    function currentMinutesStr() {
+      const now = new Date();
+      return String(now.getHours() * 60 + now.getMinutes()).padStart(4, '0');
+    }
+
+    function timeToMinutesInt(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return Math.max(0, Math.min(1439, (h || 0) * 60 + (m || 0)));
+    }
+
+    function timeToMinutesStr(hhmm) {
+      return String(timeToMinutesInt(hhmm)).padStart(4, '0');
+    }
+
+    function minutesToTimeStr(mins) {
+      const clamped = Math.max(0, Math.min(1439, parseInt(mins, 10) || 0));
+      const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+      const m = String(clamped % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function buildModeCmd(manual, ch0, ch1, customMinutes = null) {
+      const minStr = customMinutes !== null
+        ? String(Math.max(0, Math.min(1439, customMinutes))).padStart(4, '0')
+        : currentMinutesStr();
+      return `#D${minStr}${manual}${ch0}${ch1}$`;
+    }
+
+    function buildIntervalPackets(channel, slot, iv) {
+      if (!iv.active) {
+        return [`#C${channel}${slot}0000`, '000000000000$'];
+      }
+      const pct = String(Math.max(0, Math.min(100, Number(iv.intensity) || 0))).padStart(3, '0');
+      const onMin = timeToMinutesStr(iv.on);
+      const offMin = timeToMinutesStr(iv.off);
+      const rampOn = String(Math.max(0, Math.min(99, Number(iv.rampOn) || 0))).padStart(2, '0');
+      const rampOff = String(Math.max(0, Math.min(99, Number(iv.rampOff) || 0))).padStart(2, '0');
+
+      return [
+        `#C${channel}${slot}1${pct}`,
+        `${onMin}${offMin}${rampOn}${rampOff}$`
+      ];
+    }
+
+    function handleIncomingChunk(chunk) {
+      rxBuffer += chunk;
+      let dollarIdx;
+      let scheduleUpdated = false;
+
+      while ((dollarIdx = rxBuffer.indexOf('$')) !== -1) {
+        const msg = rxBuffer.slice(0, dollarIdx);
+        rxBuffer = rxBuffer.slice(dollarIdx + 1);
+        if (!msg) continue;
+
+        log(`RX: ${msg}$`);
+
+        if (msg.startsWith('#C') && msg.length === 20) {
+          const ch = Number(msg[2]);
+          const slot = Number(msg[3]);
+          if ((ch === 0 || ch === 1) && slot >= 0 && slot <= 3) {
+            const isActive = msg[4] === '1';
+            const intensity = parseInt(msg.slice(5, 8), 10) || 0;
+            const on = minutesToTimeStr(msg.slice(8, 12));
+            const off = minutesToTimeStr(msg.slice(12, 16));
+            const rampOn = parseInt(msg.slice(16, 18), 10) || 0;
+            const rampOff = parseInt(msg.slice(18, 20), 10) || 0;
+
+            schedules[ch][slot] = { active: isActive, on, off, rampOn, rampOff, intensity };
+            scheduleUpdated = true;
+          }
+        } else if (msg.startsWith('#D') && msg.length === 9) {
+          hwState.manual = msg[6] === '1' ? 1 : 0;
+          hwState.ch0 = msg[7] === '1' ? 1 : 0;
+          hwState.ch1 = msg[8] === '1' ? 1 : 0;
+          updateStatusButtons();
+        }
+      }
+
+      if (scheduleUpdated) {
+        renderIntervals();
+      }
+    }
+
+    function sendPacket(cmd, delayMs = 75, silent = false) {
+      if (!bleChar) return Promise.resolve();
+      txQueue = txQueue.then(async () => {
+        try {
+          await bleChar.writeValueWithResponse(encoder.encode(cmd));
+          if (!silent) log(`TX: ${cmd}`);
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        } catch (err) {
+          log(`TX fout (${cmd}): ${err.message}`);
+        }
+      });
+      return txQueue;
+    }
+
+    function renderIntervals() {
+      persistSchedules();
+      const container = document.getElementById('intervalsContainer');
+      container.innerHTML = '';
+
+      schedules[activeChannel].forEach((iv, idx) => {
+        const row = document.createElement('div');
+        row.className = 'interval-row';
+        row.innerHTML = `
+          <div class="interval-header">
+            <span>Interval ${idx + 1}</span>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--muted);">
+              <input type="checkbox" ${iv.active ? 'checked' : ''} data-idx="${idx}" data-field="active"> Actief
+            </label>
+          </div>
+          <div class="fields-grid">
+            <div class="field"><span>Aan (tijd)</span><input type="time" value="${iv.on}" data-idx="${idx}" data-field="on"></div>
+            <div class="field"><span>Uit (tijd)</span><input type="time" value="${iv.off}" data-idx="${idx}" data-field="off"></div>
+            <div class="field"><span>Ramp Aan (m)</span><input type="number" min="0" max="99" value="${iv.rampOn}" data-idx="${idx}" data-field="rampOn"></div>
+            <div class="field"><span>Ramp Uit (m)</span><input type="number" min="0" max="99" value="${iv.rampOff}" data-idx="${idx}" data-field="rampOff"></div>
+            <div class="field"><span>Sterkte (%)</span><input type="number" min="0" max="100" value="${iv.intensity}" data-idx="${idx}" data-field="intensity"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      const handleInput = (e) => {
+        const idx = Number(e.target.dataset.idx);
+        const field = e.target.dataset.field;
+        if (field === 'active') {
+          schedules[activeChannel][idx].active = e.target.checked;
+        } else if (field === 'on' || field === 'off') {
+          schedules[activeChannel][idx][field] = e.target.value;
+        } else {
+          schedules[activeChannel][idx][field] = Number(e.target.value) || 0;
+        }
+        persistSchedules();
+      };
+
+      container.querySelectorAll('input').forEach(el => {
+        el.addEventListener('input', handleInput);
+        el.addEventListener('change', handleInput);
+      });
+    }
+
+    async function syncOnConnect() {
+      log('Geheugen en huidige status uitlezen...');
+      for (const slot of [0, 2, 1, 3]) {
+        await sendPacket(`#I0${slot}$`, 80);
+      }
+      for (const slot of [1, 3, 0, 2]) {
+        await sendPacket(`#I1${slot}$`, 80);
+      }
+      await sendPacket('#S$', 200);
+      await sendPacket(buildModeCmd(hwState.manual, hwState.ch0, hwState.ch1), 100);
+    }
+
+    async function saveChannels(channels) {
+      setControlsEnabled(false);
+      log('Schema opslaan naar controller...');
+
+      const sortedChannels = [...channels].sort((a, b) => b - a);
+      for (const ch of sortedChannels) {
+        for (const slot of [2, 0, 3, 1]) {
+          const [header, payload] = buildIntervalPackets(ch, slot, schedules[ch][slot]);
+          await sendPacket(header, 65);
+          await sendPacket(payload, 65);
+        }
+      }
+
+      const ch0Enable = schedules[0].some(iv => iv.active) ? 1 : 0;
+      const ch1Enable = schedules[1].some(iv => iv.active) ? 1 : 0;
+      await sendPacket(buildModeCmd(0, ch0Enable, ch1Enable), 120);
+      await sendPacket('#S$', 150);
+
+      log(`Schema opgeslagen (Auto, CH1=${ch0Enable ? 'AAN' : 'UIT'}, CH2=${ch1Enable ? 'AAN' : 'UIT'}).`);
+      if (document.getElementById('autoDisconnectChk').checked) {
+        setTimeout(() => {
+          if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+        }, 900);
+      } else {
+        setControlsEnabled(true);
+      }
+    }
+
+    async function runPreview() {
+      if (!bleChar || previewRunning) return;
+      const startMin = timeToMinutesInt(document.getElementById('previewStart').value);
+      const endMin = timeToMinutesInt(document.getElementById('previewEnd').value);
+      const step = Math.max(1, Math.min(30, Number(document.getElementById('previewStep').value) || 5));
+
+      if (endMin <= startMin) {
+        log('Eindtijd van de testrun moet na de starttijd liggen.');
+        return;
+      }
+
+      const ch0Enable = schedules[0].some(iv => iv.active) ? 1 : 0;
+      const ch1Enable = schedules[1].some(iv => iv.active) ? 1 : 0;
+
+      previewRunning = true;
+      setControlsEnabled(false);
+      document.getElementById('stopPreviewBtn').disabled = false;
+      log(`Testrun gestart (${minutesToTimeStr(startMin)} → ${minutesToTimeStr(endMin)}, +${step} min/stap)...`);
+
+      try {
+        for (let m = startMin; m <= endMin; m += step) {
+          if (!previewRunning || !bleChar) break;
+          previewClock.textContent = minutesToTimeStr(m);
+          await sendPacket(buildModeCmd(0, ch0Enable, ch1Enable, m), 300, true);
+        }
+      } finally {
+        previewRunning = false;
+        document.getElementById('stopPreviewBtn').disabled = true;
+        previewClock.textContent = '--:--';
+        if (bleChar) {
+          await sendPacket(buildModeCmd(0, ch0Enable, ch1Enable), 120);
+          await sendPacket('#S$', 150);
+          log('Testrun beëindigd — echte tijd hersteld.');
+          setControlsEnabled(true);
+        }
+      }
+    }
+
+    async function sendControlFlags(manual, ch0, ch1) {
+      await sendPacket(buildModeCmd(manual, ch0, ch1), 100);
+      await sendPacket('#S$', 120);
+    }
+
+    document.getElementById('tabCh0').addEventListener('click', () => {
+      activeChannel = 0;
+      document.getElementById('tabCh0').classList.add('active');
+      document.getElementById('tabCh1').classList.remove('active');
+      renderIntervals();
+    });
+
+    document.getElementById('tabCh1').addEventListener('click', () => {
+      activeChannel = 1;
+      document.getElementById('tabCh1').classList.add('active');
+      document.getElementById('tabCh0').classList.remove('active');
+      renderIntervals();
+    });
+
+    document.getElementById('saveCurrentChBtn').addEventListener('click', () => saveChannels([activeChannel]));
+    document.getElementById('saveAllBtn').addEventListener('click', () => saveChannels([0, 1]));
+
+    document.getElementById('toggleModeBtn').addEventListener('click', () => {
+      sendControlFlags(hwState.manual ? 0 : 1, hwState.ch0, hwState.ch1);
+    });
+
+    document.getElementById('toggleCh0Btn').addEventListener('click', () => {
+      sendControlFlags(hwState.manual, hwState.ch0 ? 0 : 1, hwState.ch1);
+    });
+
+    document.getElementById('toggleCh1Btn').addEventListener('click', () => {
+      sendControlFlags(hwState.manual, hwState.ch0, hwState.ch1 ? 0 : 1);
+    });
+
+    document.getElementById('startStormBtn').addEventListener('click', async () => {
+      await sendPacket('#E1$', 120);
+      log('Onweersbui gestart.');
+    });
+
+    document.getElementById('stopStormBtn').addEventListener('click', async () => {
+      await sendPacket('#E0$', 120);
+      log('Onweersbui gestopt.');
+    });
+
+    document.getElementById('startPreviewBtn').addEventListener('click', runPreview);
+    document.getElementById('stopPreviewBtn').addEventListener('click', () => {
+      previewRunning = false;
+      log('Testrun wordt gestopt...');
+    });
+
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+      if (bleDevice && bleDevice.gatt.connected) {
+        previewRunning = false;
+        bleDevice.gatt.disconnect();
+        return;
+      }
+
+      try {
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'Luminus' }],
+          optionalServices: [BLE_SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          previewRunning = false;
+          bleChar = null;
+          rxBuffer = '';
+          previewClock.textContent = '--:--';
+          document.getElementById('statusDot').className = 'dot';
+          document.getElementById('statusText').textContent = 'Niet verbonden';
+          document.getElementById('connectBtn').textContent = 'Verbinden';
+          setControlsEnabled(false);
+          document.getElementById('stopPreviewBtn').disabled = true;
+          log('Verbinding verbroken.');
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        bleChar = await service.getCharacteristic(BLE_CHAR_UUID);
+
+        await bleChar.startNotifications();
+        bleChar.addEventListener('characteristicvaluechanged', (e) => {
+          handleIncomingChunk(decoder.decode(e.target.value));
+        });
+
+        document.getElementById('statusDot').className = 'dot connected';
+        document.getElementById('statusText').textContent = bleDevice.name || 'Luminus verbonden';
+        document.getElementById('connectBtn').textContent = 'Verbreek';
+        log(`Verbonden met ${bleDevice.name}`);
+
+        await syncOnConnect();
+        setControlsEnabled(true);
+      } catch (err) {
+        log(`Verbindingsfout: ${err.message}`);
+      }
+    });
+
+    updateStatusButtons();
+    renderIntervals();
+  </script>
+</body>
+</html>
