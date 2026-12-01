@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aquatlantis Luminus Controller</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --subcard: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --purple: #a855f7;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; align-items: flex-start; min-height: 100vh;
+    }
+    .container { width: 100%; max-width: 740px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px 0; }
+    h2 { font-size: 1rem; margin: 0 0 12px 0; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); margin: 0 0 14px 0; }
+    .status-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--subcard); padding: 10px 14px; border-radius: 10px; font-size: 0.85rem;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); display: inline-block; margin-right: 8px; }
+    .dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .tips {
+      margin-top: 12px; padding: 10px 12px; background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px;
+      font-size: 0.8rem; color: var(--muted); line-height: 1.5;
+    }
+    .tips strong { color: var(--text); }
+    .chart-box {
+      background: var(--subcard); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 12px 8px 12px; margin-bottom: 14px;
+    }
+    .chart-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 6px; font-size: 0.78rem;
+    }
+    .chart-legend { display: flex; align-items: center; gap: 14px; color: var(--muted); }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .legend-swatch { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+    .chart-hint {
+      font-size: 0.75rem; color: var(--muted); margin-bottom: 8px;
+    }
+    .chart-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent); font-size: 0.78rem;
+    }
+    #scheduleCanvas {
+      width: 100%; height: 195px; display: block; cursor: crosshair; touch-action: none;
+    }
+    button {
+      border: none; border-radius: 10px; padding: 10px 14px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; transition: filter 0.15s ease, background-color 0.15s ease; color: var(--text); background: #334155;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.15); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-save { background: var(--green); color: #052e16; flex: 1; padding: 12px; font-size: 0.92rem; }
+    .btn-on { background: var(--green); color: #052e16; }
+    .btn-man { background: var(--amber); color: #0f172a; }
+    .btn-storm { background: var(--purple); color: #ffffff; }
+    .btn-stop { background: var(--red); color: #ffffff; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { flex: 1; background: var(--subcard); border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .interval-row {
+      background: var(--subcard); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .interval-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-weight: 600; font-size: 0.9rem;
+    }
+    .fields-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .preview-grid { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 12px; margin-bottom: 12px; align-items: end; }
+    @media (max-width: 600px) {
+      .fields-grid { grid-template-columns: repeat(2, 1fr); }
+      .preview-grid { grid-template-columns: 1fr; }
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); }
+    input[type="time"], input[type="number"] {
+      background: #1e293b; border: 1px solid var(--border); color: var(--text);
+      padding: 6px 8px; border-radius: 8px; font-size: 0.85rem; width: 100%;
+    }
+    input[type="range"] {
+      width: 100%; accent-color: var(--accent); cursor: pointer; height: 28px; margin: 0;
+    }
+    input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    .preview-clock {
+      background: var(--subcard); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.05rem; font-weight: 700; color: var(--accent); min-width: 96px; text-align: center;
+    }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem;
+      color: var(--muted); background: var(--subcard); padding: 10px; border-radius: 8px;
+      max-height: 180px; overflow-y: auto; line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Aquatlantis Luminus Controller</h1>
+      <p class="subtitle">24-uurs lichtschema (met overlap), moduswissel, onweer &amp; versnelde testrun via Bluetooth</p>
+      <div class="status-bar">
+        <div><span id="statusDot" class="dot"></span><span id="statusText">Niet verbonden</span></div>
+        <button id="connectBtn" class="btn-primary">Verbinden</button>
+      </div>
+      <div class="tips">
+        <strong>Gebruikstips:</strong> Open dit bestand in <strong>Chrome, Edge of Brave</strong> (Bluetooth werkt niet in Safari/Firefox) en sluit eerst de officiële Luminus-app volledig af. Bij verbinden wordt jouw huidige schema automatisch uit de lamp uitgelezen.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>1. 24-uurs Dagschema</h2>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <div class="chart-legend">
+            <span class="legend-item" style="color:#c084fc;"><span class="legend-swatch" style="background:#a855f7;"></span>Kanaal 1</span>
+            <span class="legend-item" style="color:#f8fafc;"><span class="legend-swatch" style="background:#f8fafc;"></span>Kanaal 2</span>
+          </div>
+          <div class="chart-readout" id="chartReadout">Beweeg over grafiek voor exacte waarden</div>
+        </div>
+        <div class="chart-hint" id="chartHint">Versleep de bolletjes van het geselecteerde kanaal om start-/eindtijd, ramp (max. 99 min) en sterkte aan te passen.</div>
+        <canvas id="scheduleCanvas"></canvas>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" id="tabCh0">Kanaal 1</button>
+        <button class="tab" id="tabCh1">Kanaal 2</button>
+      </div>
+      <div id="intervalsContainer"></div>
+      <div class="actions">
+        <button class="btn-save" id="saveCurrentChBtn" disabled>Alleen actief kanaal opslaan</button>
+        <button class="btn-save" id="saveAllBtn" disabled>Beide kanalen opslaan</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;color:var(--muted);margin-top:10px;">
+        <input type="checkbox" id="autoDisconnectChk" checked> Na opslaan verbinding verbreken (zodat display op kastje uitgaat)
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>2. Modus, Kanalen &amp; Onweer</h2>
+      <div class="actions" style="margin-top:0;">
+        <button id="toggleModeBtn" disabled>Modus: AUTO</button>
+        <button id="toggleCh0Btn" disabled>Kanaal 1: UIT</button>
+        <button id="toggleCh1Btn" disabled>Kanaal 2: UIT</button>
+        <button id="startStormBtn" disabled>Onweer AAN</button>
+        <button id="stopStormBtn" disabled>Onweer UIT</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Versnelde Testrun (Dagschema live bekijken)</h2>
+      <p class="subtitle">Spoelt de klok van de Luminus versneld vooruit en zet daarna automatisch de echte tijd terug</p>
+      <div class="preview-grid">
+        <div class="field"><span>Starttijd test</span><input type="time" id="previewStart" value="14:55"></div>
+        <div class="field"><span>Eindtijd test</span><input type="time" id="previewEnd" value="22:35"></div>
+        <div class="field">
+          <span>Snelheid: <strong id="speedLabel" style="color:var(--text);">10 (1s = 5,0 min)</strong></span>
+          <input type="range" id="previewSpeed" min="1" max="10" step="1" value="10">
+        </div>
+      </div>
+      <div class="actions" style="margin-top:0;">
+        <button id="startPreviewBtn" class="btn-primary" disabled>▶ Start Testrun</button>
+        <button id="stopPreviewBtn" class="btn-stop" disabled>■ Stop</button>
+        <div class="preview-clock" id="previewClock">--:--</div>
+      </div>
+    </div>
+
+    <div class="log" id="logBox">Klaar om te verbinden met Luminus...</div>
+  </div>
+
+  <script>
+    const BLE_SERVICE_UUID = 'abd7a460-e4f2-4f3e-b511-50744969ed78';
+    const BLE_CHAR_UUID = '7a990049-cdbb-48ef-bd0b-a32b8cdfd8ca';
+    const STORAGE_KEY = 'luminus_controller_v17';
+
+    const DEFAULT_SCHEDULES = {
+      0: [
+        { active: true,  on: '15:00', off: '20:50', rampOn: 30, rampOff: 80, intensity: 70 },
+        { active: true,  on: '20:30', off: '21:55', rampOn: 20, rampOff: 20, intensity: 22 },
+        { active: true,  on: '21:40', off: '22:30', rampOn: 15, rampOff: 15, intensity: 8 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 }
+      ],
+      1: [
+        { active: true,  on: '15:15', off: '20:45', rampOn: 45, rampOff: 75, intensity: 75 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 },
+        { active: false, on: '00:00', off: '00:00', rampOn: 0,  rampOff: 0,  intensity: 0 }
+      ]
+    };
+
+    const CONTROL_IDS = [
+      'saveCurrentChBtn', 'saveAllBtn',
+      'toggleModeBtn', 'toggleCh0Btn', 'toggleCh1Btn',
+      'startStormBtn', 'stopStormBtn', 'startPreviewBtn'
+    ];
+
+    let bleDevice = null;
+    let bleChar = null;
+    let txQueue = Promise.resolve();
+    let rxBuffer = '';
+    let activeChannel = 0;
+    let previewRunning = false;
+    let previewMinute = null;
+    let hoverMinute = null;
+
+    // Alleen verslepen van bestaande hoekpunten (geen nieuw intekenen)
+    let dragInfo = null;      // { type: 'start'|'rampOn'|'rampOff'|'end', idx: number }
+    let hoveredHandle = null; // { type, idx, m, p }
+
+    let hwState = { manual: 0, ch0: 0, ch1: 0, storm: 0 };
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const logBox = document.getElementById('logBox');
+    const previewClock = document.getElementById('previewClock');
+    const speedSlider = document.getElementById('previewSpeed');
+    const speedLabel = document.getElementById('speedLabel');
+    const canvas = document.getElementById('scheduleCanvas');
+    const chartReadout = document.getElementById('chartReadout');
+
+    function log(text) {
+      const ts = new Date().toLocaleTimeString('nl-NL');
+      logBox.innerHTML = `[${ts}] ${text}<br>` + logBox.innerHTML;
+    }
+
+    function setControlsEnabled(enabled) {
+      CONTROL_IDS.forEach(id => {
+        document.getElementById(id).disabled = !enabled;
+      });
+    }
+
+    function updateStatusButtons() {
+      const bm = document.getElementById('toggleModeBtn');
+      const b0 = document.getElementById('toggleCh0Btn');
+      const b1 = document.getElementById('toggleCh1Btn');
+      const bs = document.getElementById('startStormBtn');
+
+      bm.textContent = `Modus: ${hwState.manual ? 'MANUEEL' : 'AUTO'}`;
+      bm.className = hwState.manual ? 'btn-man' : 'btn-primary';
+
+      b0.textContent = `Kanaal 1: ${hwState.ch0 ? 'AAN' : 'UIT'}`;
+      b0.className = hwState.ch0 ? 'btn-on' : '';
+
+      b1.textContent = `Kanaal 2: ${hwState.ch1 ? 'AAN' : 'UIT'}`;
+      b1.className = hwState.ch1 ? 'btn-on' : '';
+
+      bs.className = hwState.storm ? 'btn-storm' : '';
+    }
+
+    function loadSchedules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data && Array.isArray(data[0]) && Array.isArray(data[1]) && data[0].length === 4 && data[1].length === 4) {
+            return data;
+          }
+        }
+      } catch (_) {}
+      return JSON.parse(JSON.stringify(DEFAULT_SCHEDULES));
+    }
+
+    let schedules = loadSchedules();
+
+    function persistSchedules() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(schedules));
+      } catch (_) {}
+    }
+
+    function getSpeedMetrics(sliderVal) {
+      const v = Math.max(1, Math.min(10, Number(sliderVal) || 1));
+      const minsPerSec = v * 0.5;
+      return { v, minsPerSec };
+    }
+
+    function updateSpeedLabel() {
+      const { v, minsPerSec } = getSpeedMetrics(speedSlider.value);
+      const formatted = minsPerSec.toFixed(1).replace('.', ',');
+      speedLabel.textContent = `${v} (1s = ${formatted} min)`;
+    }
+
+    speedSlider.addEventListener('input', updateSpeedLabel);
+
+    function currentMinutesInt() {
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    function currentMinutesStr() {
+      return String(currentMinutesInt()).padStart(4, '0');
+    }
+
+    function timeToMinutesInt(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return Math.max(0, Math.min(1439, (h || 0) * 60 + (m || 0)));
+    }
+
+    function timeToMinutesStr(hhmm) {
+      return String(timeToMinutesInt(hhmm)).padStart(4, '0');
+    }
+
+    function minutesToTimeStr(mins) {
+      const clamped = Math.max(0, Math.min(1440, parseInt(mins, 10) || 0));
+      if (clamped === 1440) return '24:00';
+      const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+      const m = String(clamped % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function minutesToInputTime(mins) {
+      const clamped = Math.max(0, Math.min(1439, Math.round(mins)));
+      const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+      const m = String(clamped % 60).padStart(2, '0');
+      return `${h}:${m}`;
+    }
+
+    function evaluateChannelAtMinute(channel, minute) {
+      const activeItems = schedules[channel].filter(iv => iv && iv.active);
+      let maxPct = 0;
+
+      for (const iv of activeItems) {
+        const start = timeToMinutesInt(iv.on);
+        const end = timeToMinutesInt(iv.off);
+        const target = Math.max(0, Math.min(100, Number(iv.intensity) || 0));
+        const rOn = Math.max(0, Math.min(99, Number(iv.rampOn) || 0));
+        const rOff = Math.max(0, Math.min(99, Number(iv.rampOff) || 0));
+
+        if (target <= 0 || start === end) continue;
+
+        let duration = 0;
+        let elapsed = -1;
+
+        if (end > start) {
+          duration = end - start;
+          if (minute >= start && minute <= end) {
+            elapsed = minute - start;
+          }
+        } else {
+          duration = (1440 - start) + end;
+          if (minute >= start) {
+            elapsed = minute - start;
+          } else if (minute <= end) {
+            elapsed = (1440 - start) + minute;
+          }
+        }
+
+        if (elapsed < 0 || elapsed > duration) continue;
+
+        const remaining = duration - elapsed;
+        let upPct = target;
+        let downPct = target;
+
+        if (rOn > 0 && elapsed < rOn) {
+          upPct = target * (elapsed / rOn);
+        }
+        if (rOff > 0 && remaining < rOff) {
+          downPct = target * (remaining / rOff);
+        }
+
+        const val = Math.max(0, Math.min(upPct, downPct));
+        if (val > maxPct) maxPct = val;
+      }
+
+      return maxPct;
+    }
+
+    // Verzamelt de 4 versleepbare hoekpunten per actief interval van het actieve kanaal
+    function getChannelHandles(channel) {
+      const handles = [];
+
+      schedules[channel].forEach((iv, idx) => {
+        if (!iv || !iv.active) return;
+        const start = timeToMinutesInt(iv.on);
+        const end = timeToMinutesInt(iv.off);
+        if (end <= start) return;
+
+        const duration = end - start;
+        const pct = Math.max(0, Math.min(100, Number(iv.intensity) || 0));
+        const rOn = Math.max(0, Math.min(99, Math.min(duration, Number(iv.rampOn) || 0)));
+        const rOff = Math.max(0, Math.min(99, Math.min(duration - rOn, Number(iv.rampOff) || 0)));
+
+        handles.push({ type: 'start',   idx, m: start,       p: 0 });
+        handles.push({ type: 'rampOn',  idx, m: start + rOn, p: pct });
+        handles.push({ type: 'rampOff', idx, m: end - rOff,  p: pct });
+        handles.push({ type: 'end',     idx, m: end,         p: 0 });
+      });
+
+      return handles;
+    }
+
+    function getChartGeometry() {
+      const rect = canvas.getBoundingClientRect();
+      const padL = 34;
+      const padR = 12;
+      const padT = 12;
+      const padB = 22;
+      const plotW = Math.max(1, rect.width - padL - padR);
+      const plotH = Math.max(1, rect.height - padT - padB);
+      return {
+        rect, padL, padR, padT, padB, plotW, plotH,
+        xForMin: (m) => padL + (m / 1440) * plotW,
+        yForPct: (p) => padT + plotH - (p / 100) * plotH,
+        minForX: (x) => Math.max(0, Math.min(1439, Math.round(((x - padL) / plotW) * 1440))),
+        pctForY: (y) => Math.max(0, Math.min(100, Math.round((1 - (y - padT) / plotH) * 100)))
+      };
+    }
+
+    function drawScheduleChart() {
+      const geo = getChartGeometry();
+      const { rect, padL, padT, plotW, plotH, xForMin, yForPct } = geo;
+      if (!rect.width || !rect.height) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
+
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let pct = 0; pct <= 100; pct += 25) {
+        const y = Math.round(yForPct(pct)) + 0.5;
+        ctx.strokeStyle = pct === 0 ? '#475569' : 'rgba(51, 65, 85, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${pct}%`, padL - 6, y);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let hr = 0; hr <= 24; hr += 3) {
+        const m = hr * 60;
+        const x = Math.round(xForMin(m)) + 0.5;
+        ctx.strokeStyle = (hr === 0 || hr === 24) ? '#475569' : 'rgba(51, 65, 85, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+
+        const label = `${String(hr).padStart(2, '0')}:00`;
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(label, x, padT + plotH + 6);
+      }
+
+      const drawChannelCurve = (channel, strokeColor, fillColor) => {
+        const step = 2;
+        ctx.beginPath();
+        ctx.moveTo(xForMin(0), yForPct(0));
+
+        for (let m = 0; m <= 1440; m += step) {
+          ctx.lineTo(xForMin(m), yForPct(evaluateChannelAtMinute(channel, m)));
+        }
+        ctx.lineTo(xForMin(1440), yForPct(0));
+        ctx.closePath();
+        ctx.fillStyle = fillColor;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let m = 0; m <= 1440; m += step) {
+          const x = xForMin(m);
+          const y = yForPct(evaluateChannelAtMinute(channel, m));
+          if (m === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      };
+
+      drawChannelCurve(1, '#f8fafc', 'rgba(248, 250, 252, 0.12)');
+      drawChannelCurve(0, '#a855f7', 'rgba(168, 85, 247, 0.18)');
+
+      // Teken altijd de versleepbare hoekpunten van het geselecteerde kanaal
+      const handles = getChannelHandles(activeChannel);
+      const handleColor = activeChannel === 0 ? '#c084fc' : '#f8fafc';
+
+      handles.forEach(hd => {
+        const hx = xForMin(hd.m);
+        const hy = yForPct(hd.p);
+        const isHighlighted = (dragInfo && dragInfo.idx === hd.idx && dragInfo.type === hd.type) ||
+                              (hoveredHandle && hoveredHandle.idx === hd.idx && hoveredHandle.type === hd.type);
+
+        ctx.beginPath();
+        ctx.arc(hx, hy, isHighlighted ? 6.5 : 4.8, 0, Math.PI * 2);
+        ctx.fillStyle = isHighlighted ? '#38bdf8' : handleColor;
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+      });
+
+      const markerMin = previewMinute !== null ? previewMinute : currentMinutesInt();
+      const mx = Math.round(xForMin(markerMin)) + 0.5;
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = previewMinute !== null ? '#38bdf8' : '#22c55e';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(mx, padT);
+      ctx.lineTo(mx, padT + plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      if (dragInfo) {
+        const iv = schedules[activeChannel][dragInfo.idx];
+        chartReadout.textContent = `Interval ${dragInfo.idx + 1}: ${iv.on}–${iv.off} | Ramp ${iv.rampOn}/${iv.rampOff}m | ${iv.intensity}%`;
+      } else if (hoverMinute !== null) {
+        const hx = Math.round(xForMin(hoverMinute)) + 0.5;
+        const p0 = evaluateChannelAtMinute(0, hoverMinute);
+        const p1 = evaluateChannelAtMinute(1, hoverMinute);
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx, padT);
+        ctx.lineTo(hx, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(hx, yForPct(p1), 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath();
+        ctx.arc(hx, yForPct(p0), 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        chartReadout.textContent = `${minutesToTimeStr(hoverMinute)}  |  CH1: ${Math.round(p0)}%  •  CH2: ${Math.round(p1)}%`;
+      } else if (previewMinute !== null) {
+        const p0 = evaluateChannelAtMinute(0, previewMinute);
+        const p1 = evaluateChannelAtMinute(1, previewMinute);
+        chartReadout.textContent = `Test ${minutesToTimeStr(previewMinute)}  |  CH1: ${Math.round(p0)}%  •  CH2: ${Math.round(p1)}%`;
+      } else {
+        const nowM = currentMinutesInt();
+        const p0 = evaluateChannelAtMinute(0, nowM);
+        const p1 = evaluateChannelAtMinute(1, nowM);
+        chartReadout.textContent = `Nu (${minutesToTimeStr(nowM)})  |  CH1: ${Math.round(p0)}%  •  CH2: ${Math.round(p1)}%`;
+      }
+    }
+
+    function findNearestHandle(clientX, clientY) {
+      const geo = getChartGeometry();
+      const px = clientX - geo.rect.left;
+      const py = clientY - geo.rect.top;
+      const handles = getChannelHandles(activeChannel);
+
+      let best = null;
+      let bestDist = 14;
+
+      for (const hd of handles) {
+        const hx = geo.xForMin(hd.m);
+        const hy = geo.yForPct(hd.p);
+        const dist = Math.hypot(px - hx, py - hy);
+        if (dist <= bestDist) {
+          bestDist = dist;
+          best = hd;
+        }
+      }
+      return best;
+    }
+
+    function applyHandleDrag(clientX, clientY) {
+      if (!dragInfo) return;
+      const geo = getChartGeometry();
+      const rawM = geo.minForX(clientX - geo.rect.left);
+      const snappedM = Math.max(0, Math.min(1439, Math.round(rawM / 5) * 5));
+      const newPct = geo.pctForY(clientY - geo.rect.top);
+
+      const iv = schedules[activeChannel][dragInfo.idx];
+      if (!iv) return;
+
+      let start = timeToMinutesInt(iv.on);
+      let end = timeToMinutesInt(iv.off);
+      let rOn = Math.max(0, Math.min(99, Number(iv.rampOn) || 0));
+      let rOff = Math.max(0, Math.min(99, Number(iv.rampOff) || 0));
+
+      if (dragInfo.type === 'start') {
+        const maxStart = Math.max(0, end - rOn - rOff - 5);
+        start = Math.min(snappedM, maxStart);
+        iv.on = minutesToInputTime(start);
+      } else if (dragInfo.type === 'end') {
+        const minEnd = Math.min(1439, start + rOn + rOff + 5);
+        end = Math.max(snappedM, minEnd);
+        iv.off = minutesToInputTime(end);
+      } else if (dragInfo.type === 'rampOn') {
+        // Ramp On is strikt begrensd tot maximaal 99 minuten
+        const maxRampOn = Math.min(99, Math.max(0, (end - rOff) - start));
+        rOn = Math.max(0, Math.min(maxRampOn, snappedM - start));
+        iv.rampOn = rOn;
+        iv.intensity = newPct;
+      } else if (dragInfo.type === 'rampOff') {
+        // Ramp Off is strikt begrensd tot maximaal 99 minuten
+        const maxRampOff = Math.min(99, Math.max(0, end - (start + rOn)));
+        rOff = Math.max(0, Math.min(maxRampOff, end - snappedM));
+        iv.rampOff = rOff;
+        iv.intensity = newPct;
+      }
+
+      renderIntervals();
+    }
+
+    function handlePointerDown(clientX, clientY) {
+      const hit = findNearestHandle(clientX, clientY);
+      if (hit) {
+        dragInfo = { type: hit.type, idx: hit.idx };
+        canvas.style.cursor = 'grabbing';
+        drawScheduleChart();
+      }
+      // Klikken op een leeg deel van het vlak doet bewust niets (geen nieuw intekenen)
+    }
+
+    function handlePointerMove(clientX, clientY) {
+      const geo = getChartGeometry();
+      const relX = Math.max(0, Math.min(geo.plotW, clientX - geo.rect.left - geo.padL));
+      hoverMinute = Math.round((relX / geo.plotW) * 1440);
+
+      if (dragInfo) {
+        applyHandleDrag(clientX, clientY);
+        return;
+      }
+
+      hoveredHandle = findNearestHandle(clientX, clientY);
+      canvas.style.cursor = hoveredHandle ? 'grab' : 'crosshair';
+      drawScheduleChart();
+    }
+
+    function handlePointerUp() {
+      if (dragInfo) {
+        dragInfo = null;
+        canvas.style.cursor = hoveredHandle ? 'grab' : 'crosshair';
+        drawScheduleChart();
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      handlePointerDown(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (dragInfo) {
+        handlePointerMove(e.clientX, e.clientY);
+      }
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      if (!dragInfo) {
+        handlePointerMove(e.clientX, e.clientY);
+      }
+    });
+    window.addEventListener('mouseup', handlePointerUp);
+    canvas.addEventListener('mouseleave', () => {
+      if (!dragInfo) {
+        hoverMinute = null;
+        hoveredHandle = null;
+        drawScheduleChart();
+      }
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) {
+        const hit = findNearestHandle(e.touches[0].clientX, e.touches[0].clientY);
+        if (hit) {
+          e.preventDefault();
+          dragInfo = { type: hit.type, idx: hit.idx };
+          drawScheduleChart();
+        }
+      }
+    }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) {
+        if (dragInfo) e.preventDefault();
+        handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    }, { passive: false });
+    canvas.addEventListener('touchend', () => {
+      handlePointerUp();
+      hoverMinute = null;
+      drawScheduleChart();
+    });
+    window.addEventListener('resize', drawScheduleChart);
+
+    function buildModeCmd(manual, ch0, ch1, customMinutes = null) {
+      const minStr = customMinutes !== null
+        ? String(Math.max(0, Math.min(1439, customMinutes))).padStart(4, '0')
+        : currentMinutesStr();
+      return `#D${minStr}${manual}${ch0}${ch1}$`;
+    }
+
+    function buildIntervalPackets(channel, slot, iv) {
+      if (!iv || !iv.active) {
+        return [`#C${channel}${slot}0000`, '000000000000$'];
+      }
+      const pct = String(Math.max(0, Math.min(100, Number(iv.intensity) || 0))).padStart(3, '0');
+      const onMin = timeToMinutesStr(iv.on);
+      const offMin = timeToMinutesStr(iv.off);
+      const rampOn = String(Math.max(0, Math.min(99, Number(iv.rampOn) || 0))).padStart(2, '0');
+      const rampOff = String(Math.max(0, Math.min(99, Number(iv.rampOff) || 0))).padStart(2, '0');
+
+      return [
+        `#C${channel}${slot}1${pct}`,
+        `${onMin}${offMin}${rampOn}${rampOff}$`
+      ];
+    }
+
+    function handleIncomingChunk(chunk) {
+      rxBuffer += chunk;
+      let dollarIdx;
+      let scheduleUpdated = false;
+
+      while ((dollarIdx = rxBuffer.indexOf('$')) !== -1) {
+        const msg = rxBuffer.slice(0, dollarIdx);
+        rxBuffer = rxBuffer.slice(dollarIdx + 1);
+        if (!msg) continue;
+
+        log(`RX: ${msg}$`);
+
+        if (msg.startsWith('#C') && msg.length === 20) {
+          const ch = Number(msg[2]);
+          const slot = Number(msg[3]);
+          if ((ch === 0 || ch === 1) && slot >= 0 && slot <= 3) {
+            const isActive = msg[4] === '1';
+            const intensity = parseInt(msg.slice(5, 8), 10) || 0;
+            const on = minutesToTimeStr(msg.slice(8, 12));
+            const off = minutesToTimeStr(msg.slice(12, 16));
+            const rampOn = Math.min(99, parseInt(msg.slice(16, 18), 10) || 0);
+            const rampOff = Math.min(99, parseInt(msg.slice(18, 20), 10) || 0);
+
+            schedules[ch][slot] = { active: isActive, on, off, rampOn, rampOff, intensity };
+            scheduleUpdated = true;
+          }
+        } else if (msg.startsWith('#D') && msg.length === 9) {
+          hwState.manual = msg[6] === '1' ? 1 : 0;
+          hwState.ch0 = msg[7] === '1' ? 1 : 0;
+          hwState.ch1 = msg[8] === '1' ? 1 : 0;
+          updateStatusButtons();
+        } else if (msg === '#E1') {
+          hwState.storm = 1;
+          updateStatusButtons();
+        } else if (msg === '#E0') {
+          hwState.storm = 0;
+          updateStatusButtons();
+        }
+      }
+
+      if (scheduleUpdated) {
+        renderIntervals();
+      }
+    }
+
+    function sendPacket(cmd, delayMs = 75, silent = false) {
+      if (!bleChar) return Promise.resolve();
+      txQueue = txQueue.then(async () => {
+        try {
+          await bleChar.writeValueWithResponse(encoder.encode(cmd));
+          if (!silent) log(`TX: ${cmd}`);
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+        } catch (err) {
+          log(`TX fout (${cmd}): ${err.message}`);
+        }
+      });
+      return txQueue;
+    }
+
+    function renderIntervals() {
+      persistSchedules();
+      const container = document.getElementById('intervalsContainer');
+      const list = schedules[activeChannel];
+
+      container.innerHTML = '';
+
+      list.forEach((iv, idx) => {
+        const clampedIntensity = Math.max(0, Math.min(100, Number(iv.intensity) || 0));
+        const clampedRampOn = Math.max(0, Math.min(99, Number(iv.rampOn) || 0));
+        const clampedRampOff = Math.max(0, Math.min(99, Number(iv.rampOff) || 0));
+        iv.intensity = clampedIntensity;
+        iv.rampOn = clampedRampOn;
+        iv.rampOff = clampedRampOff;
+
+        const row = document.createElement('div');
+        row.className = 'interval-row';
+        row.innerHTML = `
+          <div class="interval-header">
+            <span>Interval ${idx + 1}</span>
+            <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--muted);">
+              <input type="checkbox" ${iv.active ? 'checked' : ''} data-idx="${idx}" data-field="active"> Actief
+            </label>
+          </div>
+          <div class="fields-grid">
+            <div class="field"><span>Aan (tijd)</span><input type="time" value="${iv.on}" data-idx="${idx}" data-field="on"></div>
+            <div class="field"><span>Uit (tijd)</span><input type="time" value="${iv.off}" data-idx="${idx}" data-field="off"></div>
+            <div class="field"><span>Ramp Aan (m)</span><input type="number" min="0" max="99" value="${clampedRampOn}" data-idx="${idx}" data-field="rampOn"></div>
+            <div class="field"><span>Ramp Uit (m)</span><input type="number" min="0" max="99" value="${clampedRampOff}" data-idx="${idx}" data-field="rampOff"></div>
+            <div class="field"><span>Sterkte (%)</span><input type="number" min="0" max="100" value="${clampedIntensity}" data-idx="${idx}" data-field="intensity"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      const handleInput = (e) => {
+        const idx = Number(e.target.dataset.idx);
+        const field = e.target.dataset.field;
+        if (field === 'active') {
+          schedules[activeChannel][idx].active = e.target.checked;
+        } else if (field === 'on' || field === 'off') {
+          schedules[activeChannel][idx][field] = e.target.value;
+        } else if (field === 'intensity') {
+          let val = Number(e.target.value) || 0;
+          if (val > 100) {
+            val = 100;
+            e.target.value = 100;
+          } else if (val < 0) {
+            val = 0;
+            e.target.value = 0;
+          }
+          schedules[activeChannel][idx].intensity = val;
+        } else {
+          let val = Number(e.target.value) || 0;
+          if (val > 99) {
+            val = 99;
+            e.target.value = 99;
+          } else if (val < 0) {
+            val = 0;
+            e.target.value = 0;
+          }
+          schedules[activeChannel][idx][field] = val;
+        }
+        persistSchedules();
+        drawScheduleChart();
+      };
+
+      container.querySelectorAll('input').forEach(el => {
+        el.addEventListener('input', handleInput);
+        el.addEventListener('change', handleInput);
+      });
+
+      drawScheduleChart();
+    }
+
+    async function enableAutoStaggered(ch0Enable, ch1Enable) {
+      if (ch0Enable && ch1Enable) {
+        await sendPacket(buildModeCmd(0, 1, 0), 2000);
+        await sendPacket(buildModeCmd(0, 1, 1), 120);
+      } else {
+        await sendPacket(buildModeCmd(0, ch0Enable, ch1Enable), 120);
+      }
+      await sendPacket('#S$', 150);
+    }
+
+    async function syncOnConnect() {
+      log('Geheugen en huidige status uitlezen...');
+      for (const slot of [0, 2, 1, 3]) {
+        await sendPacket(`#I0${slot}$`, 80);
+      }
+      for (const slot of [1, 3, 0, 2]) {
+        await sendPacket(`#I1${slot}$`, 80);
+      }
+      await sendPacket('#S$', 200);
+      await sendPacket(buildModeCmd(hwState.manual, hwState.ch0, hwState.ch1), 100);
+    }
+
+    async function saveChannels(channels) {
+      setControlsEnabled(false);
+      log('Schema opslaan naar controller...');
+
+      const sortedChannels = [...channels].sort((a, b) => b - a);
+      for (const ch of sortedChannels) {
+        for (const slot of [2, 0, 3, 1]) {
+          const [header, payload] = buildIntervalPackets(ch, slot, schedules[ch][slot]);
+          await sendPacket(header, 65);
+          await sendPacket(payload, 65);
+        }
+      }
+
+      const ch0Enable = schedules[0].some(iv => iv.active) ? 1 : 0;
+      const ch1Enable = schedules[1].some(iv => iv.active) ? 1 : 0;
+      await enableAutoStaggered(ch0Enable, ch1Enable);
+
+      log(`Schema opgeslagen (Auto, CH1=${ch0Enable ? 'AAN' : 'UIT'}, CH2=${ch1Enable ? 'AAN' : 'UIT'}).`);
+      if (document.getElementById('autoDisconnectChk').checked) {
+        setTimeout(() => {
+          if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect();
+        }, 900);
+      } else {
+        setControlsEnabled(true);
+      }
+    }
+
+    async function runPreview() {
+      if (!bleChar || previewRunning) return;
+      const startMin = timeToMinutesInt(document.getElementById('previewStart').value);
+      const endMin = timeToMinutesInt(document.getElementById('previewEnd').value);
+
+      if (endMin <= startMin) {
+        log('Eindtijd van de testrun moet na de starttijd liggen.');
+        return;
+      }
+
+      const ch0Enable = schedules[0].some(iv => iv.active) ? 1 : 0;
+      const ch1Enable = schedules[1].some(iv => iv.active) ? 1 : 0;
+
+      previewRunning = true;
+      setControlsEnabled(false);
+      document.getElementById('stopPreviewBtn').disabled = false;
+
+      const { minsPerSec } = getSpeedMetrics(speedSlider.value);
+      log(`Testrun gestart (${minutesToTimeStr(startMin)} → ${minutesToTimeStr(endMin)}, 1s = ${minsPerSec.toFixed(1).replace('.', ',')} min)...`);
+
+      try {
+        let currentM = startMin;
+        while (currentM <= endMin && previewRunning && bleChar) {
+          const { minsPerSec: liveRate } = getSpeedMetrics(speedSlider.value);
+          let stepMins = 1;
+          let delayMs = Math.round(1000 / liveRate);
+          if (delayMs < 200) {
+            delayMs = 200;
+            stepMins = Math.max(1, Math.round(liveRate / 5));
+          }
+
+          const roundedM = Math.min(endMin, Math.round(currentM));
+          previewMinute = roundedM;
+          previewClock.textContent = minutesToTimeStr(roundedM);
+          drawScheduleChart();
+          await sendPacket(buildModeCmd(0, ch0Enable, ch1Enable, roundedM), delayMs, true);
+
+          if (roundedM >= endMin) break;
+          currentM += stepMins;
+        }
+      } finally {
+        previewRunning = false;
+        previewMinute = null;
+        document.getElementById('stopPreviewBtn').disabled = true;
+        previewClock.textContent = '--:--';
+        drawScheduleChart();
+        if (bleChar) {
+          await enableAutoStaggered(ch0Enable, ch1Enable);
+          log('Testrun beëindigd — echte tijd hersteld.');
+          setControlsEnabled(true);
+        }
+      }
+    }
+
+    async function sendControlFlags(manual, ch0, ch1) {
+      await sendPacket(buildModeCmd(manual, ch0, ch1), 100);
+      await sendPacket('#S$', 120);
+    }
+
+    document.getElementById('tabCh0').addEventListener('click', () => {
+      activeChannel = 0;
+      hoveredHandle = null;
+      document.getElementById('tabCh0').classList.add('active');
+      document.getElementById('tabCh1').classList.remove('active');
+      renderIntervals();
+    });
+
+    document.getElementById('tabCh1').addEventListener('click', () => {
+      activeChannel = 1;
+      hoveredHandle = null;
+      document.getElementById('tabCh1').classList.add('active');
+      document.getElementById('tabCh0').classList.remove('active');
+      renderIntervals();
+    });
+
+    document.getElementById('saveCurrentChBtn').addEventListener('click', () => saveChannels([activeChannel]));
+    document.getElementById('saveAllBtn').addEventListener('click', () => saveChannels([0, 1]));
+
+    document.getElementById('toggleModeBtn').addEventListener('click', async () => {
+      setControlsEnabled(false);
+      if (hwState.manual) {
+        log('Modus naar AUTO — Kanaal 1 aan, na 2 seconden Kanaal 2 aan...');
+        await enableAutoStaggered(1, 1);
+      } else {
+        log('Modus naar MANUEEL — kanalen eerst uitgeschakeld...');
+        await sendControlFlags(1, 0, 0);
+      }
+      setControlsEnabled(true);
+    });
+
+    document.getElementById('toggleCh0Btn').addEventListener('click', () => {
+      sendControlFlags(hwState.manual, hwState.ch0 ? 0 : 1, hwState.ch1);
+    });
+
+    document.getElementById('toggleCh1Btn').addEventListener('click', () => {
+      sendControlFlags(hwState.manual, hwState.ch0, hwState.ch1 ? 0 : 1);
+    });
+
+    document.getElementById('startStormBtn').addEventListener('click', async () => {
+      await sendPacket('#E1$', 120);
+      hwState.storm = 1;
+      updateStatusButtons();
+      log('Onweersbui gestart.');
+    });
+
+    document.getElementById('stopStormBtn').addEventListener('click', async () => {
+      await sendPacket('#E0$', 120);
+      hwState.storm = 0;
+      updateStatusButtons();
+      log('Onweersbui gestopt.');
+    });
+
+    document.getElementById('startPreviewBtn').addEventListener('click', runPreview);
+    document.getElementById('stopPreviewBtn').addEventListener('click', () => {
+      previewRunning = false;
+      log('Testrun wordt gestopt...');
+    });
+
+    document.getElementById('connectBtn').addEventListener('click', async () => {
+      if (bleDevice && bleDevice.gatt.connected) {
+        previewRunning = false;
+        bleDevice.gatt.disconnect();
+        return;
+      }
+
+      try {
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'Luminus' }],
+          optionalServices: [BLE_SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          previewRunning = false;
+          previewMinute = null;
+          bleChar = null;
+          rxBuffer = '';
+          hwState.storm = 0;
+          previewClock.textContent = '--:--';
+          document.getElementById('statusDot').className = 'dot';
+          document.getElementById('statusText').textContent = 'Niet verbonden';
+          document.getElementById('connectBtn').textContent = 'Verbinden';
+          setControlsEnabled(false);
+          document.getElementById('stopPreviewBtn').disabled = true;
+          updateStatusButtons();
+          drawScheduleChart();
+          log('Verbinding verbroken.');
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+        bleChar = await service.getCharacteristic(BLE_CHAR_UUID);
+
+        await bleChar.startNotifications();
+        bleChar.addEventListener('characteristicvaluechanged', (e) => {
+          handleIncomingChunk(decoder.decode(e.target.value));
+        });
+
+        document.getElementById('statusDot').className = 'dot connected';
+        document.getElementById('statusText').textContent = bleDevice.name || 'Luminus verbonden';
+        document.getElementById('connectBtn').textContent = 'Verbreek';
+        log(`Verbonden met ${bleDevice.name}`);
+
+        await syncOnConnect();
+        setControlsEnabled(true);
+      } catch (err) {
+        log(`Verbindingsfout: ${err.message}`);
+      }
+    });
+
+    updateSpeedLabel();
+    updateStatusButtons();
+    renderIntervals();
+    setInterval(drawScheduleChart, 30000);
+  </script>
+</body>
+</html>
